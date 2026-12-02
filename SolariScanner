@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolariScan — QR & Barcode Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition">
+
+  <!-- Formal Top Header -->
+  <header class="bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center shadow-sm">
+          <i data-lucide="sun" class="w-5 h-5"></i>
+        </div>
+        <span class="font-bold text-lg tracking-tight">SolariScan</span>
+        <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-medium">9-Solaris</span>
+      </div>
+
+      <div class="flex items-center gap-1.5 text-sm">
+        <button onclick="showTab('scan')" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 font-medium inline-flex items-center gap-1.5">
+          <i data-lucide="scan-line" class="w-4 h-4"></i> Scanner
+        </button>
+        <button onclick="showTab('gen')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center gap-1.5">
+          <i data-lucide="qr-code" class="w-4 h-4"></i> Generator
+        </button>
+        <button onclick="toggleSound()" id="soundBtn" title="Toggle Sound" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+          <i data-lucide="volume-2" class="w-4 h-4"></i>
+        </button>
+        <button onclick="toggleLayout()" title="Toggle Split View" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+          <i data-lucide="columns-2" class="w-4 h-4"></i>
+        </button>
+        <button onclick="toggleTheme()" title="Toggle Theme" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+          <i data-lucide="moon" id="themeIcon" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="mainGrid" class="max-w-5xl mx-auto px-4 py-6 grid grid-cols-1 gap-6">
+
+    <!-- SCANNER CARD -->
+    <section id="scanPanel" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-semibold text-base flex items-center gap-2">
+          <i data-lucide="camera" class="w-4 h-4 text-amber-500"></i> Code Scanner
+        </h2>
+        <label class="text-xs flex items-center gap-1.5 cursor-pointer select-none">
+          <input type="checkbox" id="continuousBox" class="rounded accent-amber-500" />
+          Continuous Mode
+        </label>
+      </div>
+
+      <div id="errorBox" class="hidden p-3 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs"></div>
+
+      <div id="cameraFrame" class="bg-slate-900 rounded-xl min-h-[230px] flex items-center justify-center overflow-hidden border border-slate-800 transition">
+        <div id="reader" class="w-full"></div>
+        <p id="cameraOffText" class="text-slate-400 text-sm">Camera is stopped</p>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button onclick="toggleCamera()" id="camBtn" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 text-sm font-medium inline-flex items-center gap-1.5">
+          <i data-lucide="play" class="w-4 h-4"></i> <span>Start Camera</span>
+        </button>
+        <select id="cameraList" onchange="changeCamera()" class="hidden px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"></select>
+        <button onclick="toggleTorch()" id="torchBtn" class="hidden px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm inline-flex items-center gap-1.5">
+          <i data-lucide="flashlight" class="w-4 h-4"></i> Flashlight
+        </button>
+        <label class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm cursor-pointer inline-flex items-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-700">
+          <i data-lucide="upload" class="w-4 h-4"></i> Upload Image
+          <input type="file" accept="image/*" class="hidden" onchange="scanUploadedFile(this.files[0])" />
+        </label>
+      </div>
+
+      <div id="dropArea" class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-4 text-center text-xs text-slate-500 dark:text-slate-400 flex flex-col items-center gap-1">
+        <i data-lucide="image-plus" class="w-5 h-5 text-amber-500"></i>
+        <span>Drag and drop a QR code or barcode image here</span>
+      </div>
+
+      <div id="resultBox" class="hidden p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-sm break-all"></div>
+
+      <!-- Scan History -->
+      <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold">Scan History (<span id="historyCount">0</span>)</span>
+          <div class="flex items-center gap-3">
+            <button onclick="exportFile('csv')" class="inline-flex items-center gap-1 hover:underline">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> CSV
+            </button>
+            <button onclick="exportFile('json')" class="inline-flex items-center gap-1 hover:underline">
+              <i data-lucide="file-json" class="w-3.5 h-3.5"></i> JSON
+            </button>
+            <button onclick="clearHistory()" class="text-red-600 dark:text-red-400 inline-flex items-center gap-1">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Clear
+            </button>
+          </div>
+        </div>
+        <div id="historyList" class="max-h-36 overflow-y-auto space-y-1.5 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- GENERATOR CARD -->
+    <section id="genPanel" class="hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+      <h2 class="font-semibold text-base flex items-center gap-2">
+        <i data-lucide="qr-code" class="w-4 h-4 text-amber-500"></i> Code Generator
+      </h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Format</label>
+          <select id="codeFormat" onchange="makeCode()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm">
+            <option value="QR">QR Code</option>
+            <option value="CODE128">Barcode (Code 128)</option>
+            <option value="EAN13">Barcode (EAN-13)</option>
+            <option value="UPC">Barcode (UPC-A)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">Code Color</label>
+          <input type="color" id="codeColor" value="#0f172a" onchange="makeCode()" class="h-10 w-16 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">Text, Link, or Number</label>
+        <input type="text" id="codeText" value="SolariScan" oninput="makeCode()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm" />
+        <p id="genError" class="text-xs text-red-600 dark:text-red-400 mt-1"></p>
+      </div>
+
+      <div class="bg-white p-5 rounded-xl border border-slate-200 flex items-center justify-center min-h-[170px]">
+        <div id="qrBox"></div>
+        <svg id="barBox" class="hidden"></svg>
+      </div>
+
+      <button onclick="downloadCode()" class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-amber-500 text-white dark:text-slate-950 text-sm font-medium inline-flex items-center justify-center gap-2">
+        <i data-lucide="download" class="w-4 h-4"></i> Download PNG
+      </button>
+    </section>
+
+  </main>
+
+  <script>
+    // Basic variables
+    let scanner = null, cameraRunning = false, soundOn = true, splitMode = false, torchOn = false, lastCode = "";
+    let history = JSON.parse(localStorage.getItem("solari_history") || "[]");
+
+    lucide.createIcons();
+    showHistory();
+    makeCode();
+
+    // Beep and green flash on scan
+    function giveFeedback() {
+      if (soundOn) {
+        const ctx = new AudioContext(), osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.frequency.value = 800;
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.12);
+      }
+      const frame = document.getElementById("cameraFrame");
+      frame.classList.add("ring-4", "ring-emerald-400");
+      setTimeout(() => frame.classList.remove("ring-4", "ring-emerald-400"), 250);
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.classList.remove("hidden");
+    }
+
+    // Camera controls
+    async function toggleCamera() { cameraRunning ? await stopCamera() : await startCamera(); }
+
+    async function startCamera(deviceId = null) {
+      errorBox.classList.add("hidden");
+      try {
+        scanner = scanner || new Html5Qrcode("reader");
+        const cams = await Html5Qrcode.getCameras();
+        if (!cams.length) return showError("No camera found on this device.");
+
+        if (cams.length > 1 && !cameraList.options.length) {
+          cameraList.classList.remove("hidden");
+          cams.forEach((c, i) => cameraList.add(new Option(c.label || `Camera ${i + 1}`, c.id)));
+        }
+
+        await scanner.start(deviceId ? { deviceId: { exact: deviceId } } : { facingMode: "environment" }, { fps: 10, qrbox: 220 }, onScanDone, () => {});
+        cameraRunning = true;
+        cameraOffText.classList.add("hidden");
+        camBtn.innerHTML = `<i data-lucide="square" class="w-4 h-4"></i> <span>Stop Camera</span>`;
+        try { if (scanner.getRunningTrackCameraCapabilities().torchFeature().isSupported()) torchBtn.classList.remove("hidden"); } catch {}
+        lucide.createIcons();
+      } catch {
+        showError("Cannot start camera. Allow camera permission and run on localhost or HTTPS.");
+      }
+    }
+
+    async function stopCamera() {
+      if (!scanner || !cameraRunning) return;
+      await scanner.stop();
+      cameraRunning = false; torchOn = false;
+      cameraOffText.classList.remove("hidden");
+      torchBtn.classList.add("hidden");
+      camBtn.innerHTML = `<i data-lucide="play" class="w-4 h-4"></i> <span>Start Camera</span>`;
+      lucide.createIcons();
+    }
+
+    async function changeCamera() { if (cameraRunning) { await stopCamera(); await startCamera(cameraList.value); } }
+    async function toggleTorch() { if (cameraRunning) { torchOn = !torchOn; await scanner.applyVideoConstraints({ advanced: [{ torch: torchOn }] }); } }
+
+    // Handle scanned text
+    function onScanDone(text, result) {
+      if (text === lastCode) return;
+      lastCode = text; setTimeout(() => { lastCode = ""; }, 1500);
+
+      giveFeedback();
+      const format = result?.result?.format?.formatName || "CODE";
+      resultBox.innerHTML = `<strong>${format}:</strong> ${text}`;
+      resultBox.classList.remove("hidden");
+
+      history.unshift({ time: new Date().toLocaleTimeString(), format, text });
+      localStorage.setItem("solari_history", JSON.stringify(history));
+      showHistory();
+      if (!continuousBox.checked) stopCamera();
+    }
+
+    // Upload & drag-and-drop image
+    async function scanUploadedFile(file) {
+      if (!file) return;
+      errorBox.classList.add("hidden");
+      if (cameraRunning) await stopCamera();
+      scanner = scanner || new Html5Qrcode("reader");
+      try { const res = await scanner.scanFileV2(file, false); onScanDone(res.decodedText, res.result); }
+      catch { showError("No readable QR code or barcode was found in that image."); }
+    }
+
+    dropArea.ondragover = (e) => { e.preventDefault(); dropArea.classList.add("border-amber-500"); };
+    dropArea.ondragleave = () => dropArea.classList.remove("border-amber-500");
+    dropArea.ondrop = (e) => { e.preventDefault(); dropArea.classList.remove("border-amber-500"); if (e.dataTransfer.files[0]) scanUploadedFile(e.dataTransfer.files[0]); };
+
+    // History & export
+    function showHistory() {
+      historyCount.textContent = history.length;
+      historyList.innerHTML = history.length
+        ? history.map((item) => `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-800">
+              <span class="truncate"><strong>[${item.format}]</strong> ${item.text} <span class="text-slate-400">(${item.time})</span></span>
+              <button onclick="navigator.clipboard.writeText('${item.text.replace(/'/g, "\\'")}')" class="px-2 py-1 rounded bg-slate-200 dark:bg-slate-700 inline-flex items-center gap-1" title="Copy">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>`).join("")
+        : `<p class="text-slate-400">No scanned codes yet.</p>`;
+      lucide.createIcons();
+    }
+
+    function clearHistory() { history = []; localStorage.removeItem("solari_history"); showHistory(); }
+
+    function exportFile(type) {
+      if (!history.length) return;
+      const data = type === "json"
+        ? JSON.stringify(history, null, 2)
+        : ["Time,Format,Value", ...history.map((h) => `"${h.time}","${h.format}","${h.text.replace(/"/g, '""')}"`)].join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([data]));
+      a.download = `solariscan-history.${type}`;
+      a.click();
+    }
+
+    // Generate QR or Barcode
+    function makeCode() {
+      const format = codeFormat.value, color = codeColor.value, text = codeText.value.trim();
+      genError.textContent = ""; qrBox.innerHTML = "";
+      if (!text) return;
+
+      if (format === "QR") {
+        qrBox.classList.remove("hidden"); barBox.classList.add("hidden");
+        new QRCode(qrBox, { text, width: 160, height: 160, colorDark: color });
+      } else {
+        qrBox.classList.add("hidden"); barBox.classList.remove("hidden");
+        try { JsBarcode("#barBox", text, { format, lineColor: color, width: 2, height: 75 }); }
+        catch { genError.textContent = "Invalid text or number length for this barcode format."; }
+      }
+    }
+
+    function downloadCode() {
+      const canvas = qrBox.querySelector("canvas");
+      if (canvas) {
+        const a = document.createElement("a"); a.download = "solariscan-qr.png"; a.href = canvas.toDataURL(); a.click();
+        return;
+      }
+      const img = new Image(), temp = document.createElement("canvas");
+      img.onload = () => {
+        temp.width = img.width; temp.height = img.height;
+        temp.getContext("2d").drawImage(img, 0, 0);
+        const a = document.createElement("a"); a.download = "solariscan-barcode.png"; a.href = temp.toDataURL(); a.click();
+      };
+      img.src = "data:image/svg+xml;base64," + btoa(new XMLSerializer().serializeToString(barBox));
+    }
+
+    // Tabs, split layout, sound & theme
+    function showTab(tab) {
+      if (splitMode) return;
+      scanPanel.classList.toggle("hidden", tab !== "scan");
+      genPanel.classList.toggle("hidden", tab === "scan");
+    }
+
+    function toggleLayout() {
+      splitMode = !splitMode;
+      mainGrid.className = splitMode ? "max-w-5xl mx-auto px-4 py-6 grid grid-cols-1 md:grid-cols-2 gap-6" : "max-w-5xl mx-auto px-4 py-6 grid grid-cols-1 gap-6";
+      scanPanel.classList.remove("hidden");
+      genPanel.classList.toggle("hidden", !splitMode);
+    }
+
+    function toggleSound() {
+      soundOn = !soundOn;
+      soundBtn.innerHTML = `<i data-lucide="${soundOn ? "volume-2" : "volume-x"}" class="w-4 h-4"></i>`;
+      lucide.createIcons();
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle("dark");
+      const isDark = document.documentElement.classList.contains("dark");
+      themeIcon.setAttribute("data-lucide", isDark ? "sun" : "moon");
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>
